@@ -13,6 +13,10 @@ class PlutoVaultApp extends StatelessWidget {
     return MaterialApp(
       title: 'Pluto Vault',
       debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
+        useMaterial3: true,
+      ),
       home: const DashboardPage(),
     );
   }

@@ -1,14 +1,15 @@
 class VaultData {
-  List<dynamic> portfolios;
-  List<dynamic> sips;
+  final List<dynamic> portfolios;
+  final List<dynamic> sips;
 
-  VaultData({
+  const VaultData({
     required this.portfolios,
     required this.sips,
   });
 
   Map<String, dynamic> toJson() {
     return {
+      'version': 1,
       'portfolios': portfolios,
       'sips': sips,
     };
@@ -16,8 +17,8 @@ class VaultData {
 
   factory VaultData.fromJson(Map<String, dynamic> json) {
     return VaultData(
-      portfolios: json['portfolios'] ?? [],
-      sips: json['sips'] ?? [],
+      portfolios: json['portfolios'] as List<dynamic>? ?? [],
+      sips: json['sips'] as List<dynamic>? ?? [],
     );
   }
 }
