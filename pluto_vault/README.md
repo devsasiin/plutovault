@@ -1,17 +1,17 @@
-# pluto_vault
+# Pluto Vault
 
-A new Flutter project.
+An offline-first investment tracker in development for macOS, iOS, and Android.
 
-## Getting Started
+Run `flutter run -d macos` from this directory to try the development build.
+The app lets you create, unlock, and lock a local encrypted vault. From the
+unlocked dashboard, use **Export encrypted backup** to make a portable copy.
+**Choose encrypted backup** is available only when both local vault paths are
+empty. Keep the backup passphrase: Pluto Vault cannot reset it.
 
-This project is a starting point for a Flutter application.
+If a legacy or unreadable vault is detected, leave it in place and preserve an
+original copy before attempting recovery. Do not delete the app container or
+rename an export over a local vault.
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+See [development status and legacy vault recovery](DEVELOPMENT_STATUS.md) for
+what works today, how to recover an old vault without changing it, and the next
+storage milestone.

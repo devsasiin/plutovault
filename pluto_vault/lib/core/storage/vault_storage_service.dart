@@ -1,26 +1,18 @@
 import 'dart:io';
+
 import 'package:path_provider/path_provider.dart';
 
+import 'vault_file_service.dart';
 
+/// Resolves the primary path in the app sandbox.
 class VaultStorageService {
+  static const String vaultFileName = 'Vault.pluto';
+
   Future<File> getVaultFile() async {
-    final dir = await getApplicationDocumentsDirectory();
-    return File('${dir.path}/Vault.pluto');
+    final directory = await getApplicationDocumentsDirectory();
+    return File('${directory.path}${Platform.pathSeparator}$vaultFileName');
   }
 
-  Future<bool> exists() async {
-    final file = await getVaultFile();
-    return file.exists();
-  }
-
-  Future<void> saveVault(String encryptedData) async {
-    final file = await getVaultFile();
-    await file.writeAsString(encryptedData, flush: true);
-  }
-
-  Future<String?> loadVault() async {
-    final file = await getVaultFile();
-    if (!await file.exists()) { return null; }
-    return file.readAsString();
-  }
+  VaultFileService primaryStore() =>
+      VaultFileService(resolvePrimary: getVaultFile);
 }

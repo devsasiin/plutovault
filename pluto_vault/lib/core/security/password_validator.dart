@@ -1,7 +1,11 @@
 class PasswordValidator {
-  static const int minimumLength = 8;
+  static const int minimumLength = 15;
+  static const int maximumLength = 128;
 
   static bool isValid(String password) {
-    return password.length >= minimumLength;
+    final length = password.runes.length;
+    return length >= minimumLength &&
+        length <= maximumLength &&
+        password.trim().isNotEmpty;
   }
 }
