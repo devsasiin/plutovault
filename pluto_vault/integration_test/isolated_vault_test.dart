@@ -8,6 +8,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:pluto_vault/core/security/vault_format.dart';
 import 'package:pluto_vault/core/security/vault_manager.dart';
 import 'package:pluto_vault/core/storage/vault_file_service.dart';
+import 'package:pluto_vault/data/models/vault_data.dart';
 import 'package:pluto_vault/features/vault/vault_backup_picker.dart';
 import 'package:pluto_vault/main.dart';
 
@@ -131,6 +132,100 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Incorrect passphrase'), findsOneWidget);
       expect(find.text('Vault unlocked'), findsNothing);
+      expect(await primary.readAsBytes(), before);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await directory.delete(recursive: true);
+    }
+  });
+
+  testWidgets('corrected passphrase works after failed export and unlock', (
+    tester,
+  ) async {
+    final directory = await Directory.systemTemp.createTemp('pluto_retry_');
+    final primary = File('${directory.path}/Vault.pluto');
+    final store = VaultFileService(resolvePrimary: () async => primary);
+    final picker = _IsolatedPicker();
+    try {
+      await store.create(
+        data: const VaultData(portfolios: [], sips: []),
+        password: _password,
+      );
+      final before = await primary.readAsBytes();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpWidget(
+        PlutoVaultApp(store: store, backupPicker: picker),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), _password);
+      await tester.tap(find.widgetWithText(FilledButton, 'Unlock vault'));
+      await _waitFor(
+        tester,
+        () => find.text('Vault unlocked').evaluate().isNotEmpty,
+      );
+
+      await tester.tap(find.text('Export encrypted backup'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField),
+        'incorrect synthetic phrase',
+      );
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Choose backup destination'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Incorrect passphrase'), findsOneWidget);
+      expect(picker.exported, isNull);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
+      // Integration tests use the native IME. After busy disables the field,
+      // explicitly tap it to establish a fresh text input connection.
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), _password);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        _password,
+        reason: 'Corrected export entry should reach the field.',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        _password,
+        reason: 'Corrected export entry was cleared while settling.',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.widgetWithText(FilledButton, 'Choose backup destination'),
+      );
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Choose backup destination'),
+      );
+      await _waitFor(tester, () => picker.exported != null);
+      expect(await primary.readAsBytes(), before);
+
+      await tester.tap(find.byTooltip('Lock vault'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField),
+        'incorrect synthetic phrase',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Unlock vault'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Incorrect passphrase'), findsOneWidget);
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), _password);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        _password,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Unlock vault'));
+      await _waitFor(
+        tester,
+        () => find.text('Vault unlocked').evaluate().isNotEmpty,
+      );
       expect(await primary.readAsBytes(), before);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());

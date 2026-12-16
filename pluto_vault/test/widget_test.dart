@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cryptography/cryptography.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,9 @@ class _Store implements VaultFileService {
   Completer<Uint8List>? pendingBackup;
   File? imported;
   int createCalls = 0;
+  int backupCalls = 0;
+  int openCalls = 0;
+  bool rejectWrongPassphrase = false;
 
   @override
   Future<VaultSnapshot> create({
@@ -47,6 +51,10 @@ class _Store implements VaultFileService {
     required String expectedRevision,
     required String password,
   }) async {
+    backupCalls++;
+    if (rejectWrongPassphrase && password != _password) {
+      throw SecretBoxAuthenticationError();
+    }
     expect(password, _password);
     expect(expectedRevision, snapshot!.revision);
     return pendingBackup?.future ?? Uint8List.fromList([1, 2, 3]);
@@ -60,6 +68,10 @@ class _Store implements VaultFileService {
 
   @override
   Future<VaultSnapshot?> open({required String password}) async {
+    openCalls++;
+    if (rejectWrongPassphrase && password != _password) {
+      throw SecretBoxAuthenticationError();
+    }
     expect(password, _password);
     return pendingOpen?.future ?? snapshot;
   }
@@ -361,6 +373,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(picker.saved, [1, 2, 3]);
     expect(find.textContaining('Backup exported.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Lock vault'));
+  });
+
+  testWidgets('failed export authentication accepts corrected passphrase', (
+    tester,
+  ) async {
+    final picker = _Picker();
+    final store = _Store()
+      ..primary = VaultInspection.primaryEnvelope
+      ..snapshot = fixture
+      ..rejectWrongPassphrase = true;
+    await _start(tester, store, picker: picker);
+    await _unlock(tester);
+    await tester.tap(find.text('Export encrypted backup'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField),
+      'incorrect synthetic phrase',
+    );
+    await tester.tap(_action('Choose backup destination'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Incorrect passphrase'), findsOneWidget);
+    expect(picker.saved, isNull);
+    expect(store.backupCalls, 1);
+
+    await tester.enterText(find.byType(TextField), _password);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      _password,
+    );
+    await tester.tap(_action('Choose backup destination'));
+    await tester.pumpAndSettle();
+    expect(store.backupCalls, 2);
+    expect(picker.saved, [1, 2, 3]);
+    await tester.tap(find.byTooltip('Lock vault'));
+  });
+
+  testWidgets('failed unlock authentication accepts corrected passphrase', (
+    tester,
+  ) async {
+    final store = _Store()
+      ..primary = VaultInspection.primaryEnvelope
+      ..snapshot = fixture
+      ..rejectWrongPassphrase = true;
+    await _start(tester, store);
+    await tester.enterText(
+      find.byType(TextField),
+      'incorrect synthetic phrase',
+    );
+    await tester.tap(_action('Unlock vault'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Incorrect passphrase'), findsOneWidget);
+    expect(store.openCalls, 1);
+
+    await tester.enterText(find.byType(TextField), _password);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      _password,
+    );
+    await tester.tap(_action('Unlock vault'));
+    await tester.pumpAndSettle();
+    expect(store.openCalls, 2);
+    expect(find.text('Vault unlocked'), findsOneWidget);
     await tester.tap(find.byTooltip('Lock vault'));
   });
 
